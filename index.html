@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>微光記帳 - 清新生活帳本</title>
+    <script src="https://cdn.jsdelivr.net/npm/tailwindcss-cdn@3.4.1/tailwindcss.js"></script>
+    <style>
+        :root {
+            --ink: #3f3a36;
+            --muted: #8f857b;
+            --cream: #fbf7f1;
+            --paper: rgba(255,255,255,.78);
+            --line: rgba(176, 158, 135, .22);
+            --sage: #8aa99b;
+            --rose: #d98c8c;
+            --latte: #c8ad8d;
+            --clay: #b9826e;
+        }
+        * { -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "Helvetica Neue", Arial, sans-serif;
+            background:
+                radial-gradient(circle at 15% 4%, rgba(255, 232, 214, .95) 0, rgba(255, 232, 214, 0) 32%),
+                radial-gradient(circle at 100% 12%, rgba(219, 233, 224, .95) 0, rgba(219, 233, 224, 0) 34%),
+                linear-gradient(180deg, #fffaf4 0%, #f4efe8 100%);
+            color: var(--ink);
+        }
+        .tab-content { display: none; animation: fadeIn .24s ease-out; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        .app-shell {
+            background: linear-gradient(180deg, rgba(255,255,255,.56), rgba(255,255,255,.38));
+            border-left: 1px solid rgba(255,255,255,.65);
+            border-right: 1px solid rgba(255,255,255,.65);
+        }
+        .hero {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #a67c65 0%, #c6a582 46%, #8aa99b 100%);
+            box-shadow: 0 26px 60px rgba(112, 83, 63, .22);
+        }
+        .hero::before {
+            content: "";
+            position: absolute;
+            inset: -35% -18% auto auto;
+            width: 220px;
+            height: 220px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.22);
+            filter: blur(2px);
+        }
+        .hero::after {
+            content: "";
+            position: absolute;
+            left: -60px;
+            bottom: -90px;
+            width: 190px;
+            height: 190px;
+            border-radius: 999px;
+            background: rgba(255,244,232,.22);
+        }
+        .glass-card {
+            background: var(--paper);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255,255,255,.74);
+            box-shadow: 0 18px 48px rgba(108, 91, 74, .10);
+        }
+        .mini-card {
+            background: rgba(255,255,255,.18);
+            border: 1px solid rgba(255,255,255,.25);
+            backdrop-filter: blur(12px);
+        }
+        .field {
+            width: 100%;
+            border-radius: 18px;
+            border: 1px solid var(--line);
+            background: rgba(255,255,255,.72);
+            padding: .78rem .9rem;
+            font-size: .875rem;
+            outline: none;
+            transition: .18s ease;
+        }
+        .field:focus {
+            border-color: rgba(138,169,155,.8);
+            box-shadow: 0 0 0 4px rgba(138,169,155,.16);
+            background: rgba(255,255,255,.95);
+        }
+        .label { display: block; margin-bottom: .36rem; font-size: .72rem; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+        .soft-btn { transition: .18s ease; box-shadow: 0 12px 30px rgba(92,76,60,.08); }
+        .soft-btn:active { transform: scale(.98); }
+        .nav-glass {
+            background: rgba(255,255,255,.82);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border-top: 1px solid rgba(191,174,154,.24);
+            box-shadow: 0 -14px 40px rgba(108, 91, 74, .12);
+        }
+        table td, table th { border-color: rgba(176, 158, 135, .18); }
+    </style>
+</head>
+<body>
+    <div class="app-shell max-w-md mx-auto min-h-screen shadow-2xl flex flex-col relative overflow-hidden">
+        <header class="hero text-white p-5 rounded-b-[2rem]">
+            <div class="relative z-10">
+                <div class="flex items-start justify-between gap-3 mb-5">
+                    <div>
+                        <p class="text-[11px] uppercase tracking-[.28em] text-white/70 mb-1">Micro Ledger</p>
+                        <h1 class="text-2xl font-black tracking-wide">微光記帳</h1>
+                        <p class="text-xs text-white/78 mt-1">簡單記、清楚看、月底不混亂</p>
+                    </div>
+                    <div class="rounded-full bg-white/20 px-3 py-1 text-xs ring-1 ring-white/20">清新版</div>
+                </div>
+
+                <div class="mini-card rounded-[1.6rem] p-4 mb-3">
+                    <span class="text-white/70 block text-xs mb-1">實際可用結餘</span>
+                    <span id="overview-usable" class="text-3xl font-black tracking-tight">$0</span>
+                    <div class="mt-3 h-1.5 rounded-full bg-white/20 overflow-hidden">
+                        <div class="h-full w-2/3 rounded-full bg-white/70"></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-sm">
+                    <div class="mini-card p-3 rounded-2xl">
+                        <span class="text-white/65 block text-[11px]">本月收入</span>
+                        <span id="overview-income" class="text-base font-bold">$0</span>
+                    </div>
+                    <div class="mini-card p-3 rounded-2xl">
+                        <span class="text-white/65 block text-[11px]">已付支出</span>
+                        <span id="overview-paid" class="text-base font-bold">$0</span>
+                    </div>
+                    <div class="mini-card p-3 rounded-2xl">
+                        <span class="text-white/65 block text-[11px]">未繳卡費</span>
+                        <span id="overview-credit-unpaid" class="text-base font-bold">$0</span>
+                    </div>
+                    <div class="mini-card p-3 rounded-2xl">
+                        <span class="text-white/65 block text-[11px]">本月總刷卡</span>
+                        <span id="overview-credit-total" class="text-base font-bold">$0</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 p-4 pb-24 overflow-y-auto space-y-4">
+            <div id="page-home" class="tab-content active space-y-4">
+                <section class="glass-card p-4 rounded-[1.7rem]">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="font-black text-stone-700 text-sm">快速記一筆</h2>
+                        <span class="text-[11px] text-stone-400">Today</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="switchTab('income')" class="soft-btn p-4 rounded-[1.4rem] bg-gradient-to-br from-emerald-50 to-white text-emerald-800 text-left ring-1 ring-emerald-100">
+                            <span class="block text-2xl mb-2">＋</span>
+                            <span class="block font-bold text-sm">記收入</span>
+                            <span class="block text-[11px] text-emerald-600 mt-1">薪水、給現、獎金</span>
+                        </button>
+                        <button onclick="switchTab('expense')" class="soft-btn p-4 rounded-[1.4rem] bg-gradient-to-br from-rose-50 to-white text-rose-800 text-left ring-1 ring-rose-100">
+                            <span class="block text-2xl mb-2">－</span>
+                            <span class="block font-bold text-sm">記支出</span>
+                            <span class="block text-[11px] text-rose-600 mt-1">吃飯、帳單、刷卡</span>
+                        </button>
+                    </div>
+                </section>
+
+                <section class="glass-card p-4 rounded-[1.7rem]">
+                    <div class="flex justify-between items-center mb-2">
+                        <h2 class="font-black text-stone-700 text-sm">本週消費快訊</h2>
+                        <span class="text-[11px] bg-stone-100 text-stone-500 px-2.5 py-1 rounded-full" id="week-range-tag">近 7 天</span>
+                    </div>
+                    <p class="text-xs text-stone-400 mb-2">現金、轉帳與刷卡一起統計</p>
+                    <div class="text-3xl font-black text-stone-800 mb-3" id="home-week-total">$0</div>
+                    <div class="text-xs text-stone-500 space-y-2" id="home-week-top3"></div>
+                </section>
+            </div>
+
+            <div id="page-income" class="tab-content space-y-4">
+                <section class="glass-card p-5 rounded-[1.7rem]">
+                    <p class="text-[11px] uppercase tracking-[.2em] text-emerald-500 mb-1">Income</p>
+                    <h2 class="font-black text-xl text-stone-800 mb-4">新增收入</h2>
+                    <form id="form-income" class="space-y-3" onsubmit="saveIncome(event)">
+                        <div><label class="label">日期</label><input type="date" id="inc-date" required class="field"></div>
+                        <div><label class="label">金額</label><input type="number" id="inc-amount" placeholder="請輸入金額" required class="field"></div>
+                        <div><label class="label">收入來源</label><select id="inc-category" onchange="toggleIncOther()" class="field"><option value="芳汝薪水">芳汝薪水</option><option value="韋廷給現">韋廷給現</option><option value="獎金">獎金</option><option value="其他">其他</option></select></div>
+                        <div id="inc-custom-box" class="hidden"><label class="label">自訂新來源名稱（選填）</label><input type="text" id="inc-custom-cat" placeholder="例如：兼職" class="field"></div>
+                        <div><label class="label">備註 <span id="inc-req" class="text-rose-500 text-xs hidden">（其他必填）</span></label><input type="text" id="inc-note" placeholder="備註說明" class="field"></div>
+                        <button type="submit" class="soft-btn w-full py-3.5 bg-stone-800 text-white font-bold rounded-[1.2rem] text-sm mt-2">儲存收入</button>
+                    </form>
+                </section>
+            </div>
+
+            <div id="page-expense" class="tab-content space-y-4">
+                <section class="glass-card p-5 rounded-[1.7rem]">
+                    <p class="text-[11px] uppercase tracking-[.2em] text-rose-500 mb-1">Expense</p>
+                    <h2 class="font-black text-xl text-stone-800 mb-4">新增支出</h2>
+                    <form id="form-expense" class="space-y-3" onsubmit="saveExpense(event)">
+                        <div class="grid grid-cols-2 gap-2"><div><label class="label">日期</label><input type="date" id="exp-date" required class="field"></div><div><label class="label">金額</label><input type="number" id="exp-amount" placeholder="金額" required class="field"></div></div>
+                        <div><label class="label">支出分類</label><select id="exp-category" onchange="toggleExpOther()" class="field"><optgroup label="固定支出"><option value="學費">學費</option><option value="水費">水費</option><option value="電費">電費</option><option value="電話費">電話費</option><option value="管理費">管理費</option></optgroup><optgroup label="日常支出"><option value="早餐">早餐</option><option value="午餐">午餐</option><option value="晚餐">晚餐</option><option value="點心">點心</option><option value="交通">交通</option><option value="日用品">日用品</option><option value="醫療">醫療</option><option value="娛樂">娛樂</option><option value="人情禮物">人情禮物</option><option value="其他">其他</option></optgroup></select></div>
+                        <div id="exp-custom-box" class="hidden"><label class="label">自訂新分類名稱（選填）</label><input type="text" id="exp-custom-cat" placeholder="例如：貓罐頭" class="field"></div>
+                        <div><label class="label">付款方式</label><select id="exp-method" onchange="toggleCreditFields()" class="field"><option value="現金">💵 現金</option><option value="轉帳">🏧 轉帳</option><option value="刷卡">💳 刷卡</option></select></div>
+                        <div id="credit-fields" class="hidden bg-amber-50/70 p-3.5 rounded-[1.2rem] border border-amber-100 space-y-2">
+                            <div class="grid grid-cols-2 gap-2"><div><label class="label text-amber-700">信用卡名稱</label><input type="text" id="exp-card-name" placeholder="例如：玉山卡" class="field bg-white"></div><div><label class="label text-amber-700">入帳月份</label><input type="month" id="exp-card-bill-month" class="field bg-white"></div></div>
+                            <div class="flex items-center pt-1"><input type="checkbox" id="exp-card-paid" class="w-4 h-4 text-stone-700 rounded border-stone-300"><label for="exp-card-paid" class="ml-2 text-xs font-bold text-amber-900">此筆刷卡是否已繳款？</label></div>
+                        </div>
+                        <div><label class="label">備註說明</label><input type="text" id="exp-note" placeholder="例如：晚餐聚餐、臨時用品" class="field"></div>
+                        <button type="submit" class="soft-btn w-full py-3.5 bg-stone-800 text-white font-bold rounded-[1.2rem] text-sm mt-2">儲存支出</button>
+                    </form>
+                </section>
+            </div>
+
+            <div id="page-credit" class="tab-content space-y-4">
+                <section class="glass-card p-4 rounded-[1.7rem] space-y-3">
+                    <div class="flex items-center justify-between"><h2 class="font-black text-stone-700 text-sm">信用卡面板</h2><span class="text-[11px] text-amber-600 bg-amber-50 px-2 py-1 rounded-full">未來扣款</span></div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-white/70 p-3 rounded-2xl ring-1 ring-stone-100"><span class="text-stone-400 block">累計刷卡</span><span id="credit-panel-total" class="font-black text-lg text-stone-800">$0</span></div>
+                        <div class="bg-amber-50/80 p-3 rounded-2xl ring-1 ring-amber-100"><span class="text-amber-700 block">尚未繳款</span><span id="credit-panel-unpaid" class="font-black text-lg text-amber-700">$0</span></div>
+                    </div>
+                    <h3 class="font-bold text-xs text-stone-500 pt-2">各卡別累積未繳</h3>
+                    <div id="credit-card-list" class="text-xs space-y-1 text-stone-600"></div>
+                </section>
+                <section class="glass-card p-4 rounded-[1.7rem]"><h2 class="font-black text-stone-700 text-sm mb-3">刷卡消費流水帳</h2><div id="credit-log-list" class="space-y-2 max-h-72 overflow-y-auto text-xs"></div></section>
+            </div>
+
+            <div id="page-summary" class="tab-content space-y-4">
+                <div class="flex bg-white/58 p-1 rounded-2xl ring-1 ring-white/70 shadow-sm">
+                    <button onclick="toggleSummaryPeriod('month')" id="btn-sum-month" class="flex-1 py-2 text-xs font-bold rounded-xl bg-white shadow-sm text-stone-800">按月結算</button>
+                    <button onclick="toggleSummaryPeriod('week')" id="btn-sum-week" class="flex-1 py-2 text-xs font-bold rounded-xl text-stone-500">按週結算</button>
+                </div>
+
+                <section class="glass-card p-4 rounded-[1.7rem]">
+                    <div class="flex justify-between items-center mb-3 gap-2"><h2 class="font-black text-stone-700 text-sm" id="summary-title">2026年06月 結算報表</h2><input type="month" id="summary-month-picker" onchange="renderSummary()" class="text-xs p-2 border border-stone-200 rounded-xl bg-white/70"><select id="summary-week-picker" onchange="renderSummary()" class="hidden text-xs p-2 border border-stone-200 rounded-xl bg-white/70"><option value="0">本週（近7天）</option><option value="1">上週</option></select></div>
+                    <div class="bg-gradient-to-br from-white to-stone-50 p-4 rounded-[1.4rem] border border-white mb-4 shadow-sm"><span class="text-xs font-black text-stone-700 block mb-1">財務白話體檢</span><p id="summary-narration" class="text-xs text-stone-600 leading-relaxed">載入中...</p></div>
+                    <table class="w-full text-xs text-left border-collapse overflow-hidden"><thead><tr class="border-b text-stone-400"><th class="py-2 font-normal">項目</th><th class="py-2 text-right font-normal">金額</th></tr></thead><tbody class="divide-y font-semibold text-stone-700"><tr><td class="py-2 text-emerald-700">總收入 (+)</td><td class="py-2 text-right text-emerald-700" id="sum-total-inc">$0</td></tr><tr><td class="py-2 text-stone-600">現金與轉帳支出 (-)</td><td class="py-2 text-right text-stone-600" id="sum-cash-exp">$0</td></tr><tr><td class="py-2 text-amber-600">刷卡消費總額</td><td class="py-2 text-right text-amber-600" id="sum-card-exp">$0</td></tr><tr class="bg-amber-50/50"><td class="py-2 pl-2 text-amber-800 rounded-l-xl">└ 刷卡尚未繳款</td><td class="py-2 pr-2 text-right text-amber-800 rounded-r-xl" id="sum-card-unpaid">$0</td></tr><tr class="bg-stone-800 text-white font-black text-sm"><td class="py-3 pl-2 rounded-l-xl">實際可用結餘</td><td class="py-3 pr-2 text-right rounded-r-xl" id="sum-final-balance">$0</td></tr></tbody></table>
+                </section>
+
+                <section class="glass-card p-4 rounded-[1.7rem] space-y-3">
+                    <div><h3 class="font-black text-stone-700 text-xs">花費前三名</h3><ol id="summary-top3" class="text-xs text-stone-600 mt-2 space-y-1 list-decimal list-inside"></ol></div>
+                    <hr class="border-stone-100"><div><h3 class="font-black text-stone-700 text-xs mb-2">分類明細</h3><div id="summary-cat-details" class="text-xs space-y-1.5 text-stone-600"></div></div>
+                </section>
+                <div class="text-center pt-2"><button onclick="clearAllData()" class="text-xs text-rose-400 hover:text-rose-600 underline">重設／清空所有記帳資料</button></div>
+            </div>
+        </main>
+
+        <nav class="nav-glass fixed bottom-0 left-0 right-0 max-w-md mx-auto h-16 flex items-center justify-around text-center z-50">
+            <button onclick="switchTab('home')" id="nav-home" class="flex-1 py-1 text-stone-800 font-bold"><span class="block text-lg">⌂</span><span class="text-[10px]">首頁</span></button>
+            <button onclick="switchTab('income')" id="nav-income" class="flex-1 py-1 text-stone-400"><span class="block text-lg">＋</span><span class="text-[10px]">收入</span></button>
+            <button onclick="switchTab('expense')" id="nav-expense" class="flex-1 py-1 text-stone-400"><span class="block text-lg">－</span><span class="text-[10px]">支出</span></button>
+            <button onclick="switchTab('credit')" id="nav-credit" class="flex-1 py-1 text-stone-400"><span class="block text-lg">◇</span><span class="text-[10px]">刷卡</span></button>
+            <button onclick="switchTab('summary')" id="nav-summary" class="flex-1 py-1 text-stone-400"><span class="block text-lg">▦</span><span class="text-[10px]">結算</span></button>
+        </nav>
+    </div>
+
+<script>
+        // 資料結構初始化
+        let db = JSON.parse(localStorage.getItem('micro_ledger_db')) || {
+            incomes: [],
+            expenses: []
+        };
+
+        let currentSummaryPeriod = 'month'; // 'month' or 'week'
+
+        // 初始化表單預設日期
+        window.onload = function() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            document.getElementById('inc-date').value = todayStr;
+            document.getElementById('exp-date').value = todayStr;
+            
+            const currentMonthStr = todayStr.substring(0, 7); // YYYY-MM
+            document.getElementById('exp-card-bill-month').value = currentMonthStr;
+            document.getElementById('summary-month-picker').value = currentMonthStr;
+            
+            refreshUI();
+        };
+
+        function saveData() {
+            localStorage.setItem('micro_ledger_db', JSON.stringify(db));
+            refreshUI();
+        }
+
+        // 切換分頁
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`page-${tabId}`).classList.add('active');
+
+            // 更新導覽列顏色
+            const navIds = ['home', 'income', 'expense', 'credit', 'summary'];
+            navIds.forEach(id => {
+                const btn = document.getElementById(`nav-${id}`);
+                if(id === tabId) {
+                    btn.classList.add('text-stone-800', 'font-bold');
+                    btn.classList.remove('text-stone-400');
+                } else {
+                    btn.classList.remove('text-stone-800', 'font-bold');
+                    btn.classList.add('text-stone-400');
+                }
+            });
+            if(tabId === 'summary' || tabId === 'home') renderSummary();
+        }
+
+        // 控制「其他」自訂欄位與必填邏輯
+        function toggleIncOther() {
+            const cat = document.getElementById('inc-category').value;
+            const box = document.getElementById('inc-custom-box');
+            const req = document.getElementById('inc-req');
+            if(cat === '其他') {
+                box.classList.remove('hidden');
+                req.classList.remove('hidden');
+                document.getElementById('inc-note').required = true;
+            } else {
+                box.classList.add('hidden');
+                req.classList.add('hidden');
+                document.getElementById('inc-note').required = false;
+            }
+        }
+
+        function toggleExpOther() {
+            const cat = document.getElementById('exp-category').value;
+            const box = document.getElementById('exp-custom-box');
+            if(cat === '其他') {
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        function toggleCreditFields() {
+            const method = document.getElementById('exp-method').value;
+            const fields = document.getElementById('credit-fields');
+            if(method === '刷卡') {
+                fields.classList.remove('hidden');
+            } else {
+                fields.classList.add('hidden');
+            }
+        }
+
+        // 新增收入
+        function saveIncome(e) {
+            e.preventDefault();
+            let category = document.getElementById('inc-category').value;
+            const customCat = document.getElementById('inc-custom-cat').value.trim();
+            if(category === '其他' && customCat) category = customCat;
+
+            const item = {
+                id: Date.now(),
+                date: document.getElementById('inc-date').value,
+                amount: parseFloat(document.getElementById('inc-amount').value),
+                category: category,
+                note: document.getElementById('inc-note').value.trim()
+            };
+
+            db.incomes.push(item);
+            saveData();
+            document.getElementById('form-income').reset();
+            toggleIncOther();
+            switchTab('home');
+        }
+
+        // 新增支出
+        function saveExpense(e) {
+            e.preventDefault();
+            let category = document.getElementById('exp-category').value;
+            const customCat = document.getElementById('exp-custom-cat').value.trim();
+            if(category === '其他' && customCat) category = customCat;
+
+            const method = document.getElementById('exp-method').value;
+            let cardInfo = null;
+
+            if(method === '刷卡') {
+                cardInfo = {
+                    cardName: document.getElementById('exp-card-name').value.trim() || '未命名信用卡',
+                    billMonth: document.getElementById('exp-card-bill-month').value,
+                    isPaid: document.getElementById('exp-card-paid').checked
+                };
+            }
+
+            const item = {
+                id: Date.now(),
+                date: document.getElementById('exp-date').value,
+                amount: parseFloat(document.getElementById('exp-amount').value),
+                category: category,
+                method: method,
+                cardInfo: cardInfo,
+                note: document.getElementById('exp-note').value.trim()
+            };
+
+            db.expenses.push(item);
+            saveData();
+            document.getElementById('form-expense').reset();
+            toggleExpOther();
+            toggleCreditFields();
+            switchTab('home');
+        }
+
+        // 轉為千分位格式
+        function fmt(num) {
+            return '$' + Math.round(num || 0).toLocaleString('zh-TW');
+        }
+
+        // 核心計算與頁面刷新
+        function refreshUI() {
+            const today = new Date();
+            const currentMonthStr = document.getElementById('summary-month-picker').value || today.toISOString().substring(0, 7);
+            
+            // 過濾出當月的資料
+            const thisMonthIncomes = db.incomes.filter(i => i.date.substring(0, 7) === currentMonthStr);
+            const thisMonthExpenses = db.expenses.filter(e => e.date.substring(0, 7) === currentMonthStr);
+
+            // 1. 收入合計
+            const totalIncome = thisMonthIncomes.reduce((sum, i) => sum + i.amount, 0);
+
+            // 2. 支出分類
+            let cashAndTransferExpense = 0; // 已付出的現金/轉帳
+            let totalCreditExpense = 0;     // 總刷卡金額
+            let unpaidCreditExpense = 0;    // 刷卡未繳金額
+
+            db.expenses.forEach(e => {
+                // 不管哪個月刷的，只要在「本月帳單」且「未繳」就計入未繳面板，或者限制在當月發生的刷卡
+                if(e.date.substring(0, 7) === currentMonthStr) {
+                    if(e.method !== '刷卡') {
+                        cashAndTransferExpense += e.amount;
+                    } else {
+                        totalCreditExpense += e.amount;
+                        if(e.cardInfo && !e.cardInfo.isPaid) {
+                            unpaidCreditExpense += e.amount;
+                        }
+                    }
+                }
+            });
+
+            // 實際可用結餘 = 總收入 - 現金轉帳支出 - 刷卡未繳支出
+            const actualUsable = totalIncome - cashAndTransferExpense - unpaidCreditExpense;
+
+            // 更新頂部儀表板
+            document.getElementById('overview-income').innerText = fmt(totalIncome);
+            document.getElementById('overview-usable').innerText = fmt(actualUsable);
+            document.getElementById('overview-paid').innerText = fmt(cashAndTransferExpense);
+            document.getElementById('overview-credit-unpaid').innerText = fmt(unpaidCreditExpense);
+            document.getElementById('overview-credit-total').innerText = fmt(totalCreditExpense);
+
+            // 渲染刷卡分頁紀錄
+            renderCreditTab(currentMonthStr);
+        }
+
+        // 渲染刷卡管理面板
+        function renderCreditTab(currentMonthStr) {
+            const cardMap = {};
+            let totalCredit = 0;
+            let unpaidCredit = 0;
+            const logListHtml = [];
+
+            // 排序：日期由新到舊
+            const sortedExpenses = [...db.expenses].sort((a,b) => new Date(b.date) - new Date(a.date));
+
+            sortedExpenses.forEach(e => {
+                if(e.method === '刷卡') {
+                    totalCredit += e.amount;
+                    const info = e.cardInfo || { cardName: '通用卡', billMonth: currentMonthStr, isPaid: false };
+                    
+                    if(!info.isPaid) {
+                        unpaidCredit += e.amount;
+                        cardMap[info.cardName] = (cardMap[info.cardName] || 0) + e.amount;
+                    }
+
+                    // 製作流水帳 HTML
+                    const statusTag = info.isPaid 
+                        ? `<span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded text-[10px]">已繳款</span>`
+                        : `<span class="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[10px]">未繳款</span>`;
+                    
+                    logListHtml.push(`
+                        <div class="flex justify-between items-center p-2 bg-slate-50 rounded border border-slate-100">
+                            <div>
+                                <div class="font-semibold text-slate-700">${e.category} ${fmt(e.amount)}</div>
+                                <div class="text-[10px] text-slate-400">${e.date} | ${info.cardName} | 帳單:${info.billMonth}</div>
+                                ${e.note ? `<div class="text-[10px] text-indigo-500 italic">" ${e.note} "</div>` : ''}
+                            </div>
+                            <div class="flex flex-col items-end gap-1">
+                                ${statusTag}
+                                <button onclick="togglePaidStatus(${e.id})" class="text-[10px] text-indigo-600 underline">切換狀態</button>
+                            </div>
+                        </div>
+                    `);
+                }
+            });
+
+            document.getElementById('credit-panel-total').innerText = fmt(totalCredit);
+            document.getElementById('credit-panel-unpaid').innerText = fmt(unpaidCredit);
+
+            // 渲染卡片加總
+            const cardListEl = document.getElementById('credit-card-list');
+            cardListEl.innerHTML = '';
+            if(Object.keys(cardMap).length === 0) {
+                cardListEl.innerHTML = `<div class="text-slate-400 italic">目前沒有任何未繳的刷卡金額 🎉</div>`;
+            } else {
+                for (let card in cardMap) {
+                    cardListEl.innerHTML += `<div class="flex justify-between border-b border-dashed border-slate-100 py-1"><span>💳 ${card}</span><span class="font-semibold text-rose-500">${fmt(cardMap[card])}</span></div>`;
+                }
+            }
+
+            document.getElementById('credit-log-list').innerHTML = logListHtml.join('') || '<div class="text-slate-400 italic text-center py-4">無刷卡消費紀錄</div>';
+        }
+
+        // 切換刷卡繳款狀態
+        function togglePaidStatus(id) {
+            const idx = db.expenses.findIndex(e => e.id === id);
+            if(idx !== -1 && db.expenses[idx].cardInfo) {
+                db.expenses[idx].cardInfo.isPaid = !db.expenses[idx].cardInfo.isPaid;
+                saveData();
+            }
+        }
+
+        // 結算期別切換
+        function toggleSummaryPeriod(period) {
+            currentSummaryPeriod = period;
+            if(period === 'month') {
+                document.getElementById('btn-sum-month').className = "flex-1 py-2 text-xs font-bold rounded-xl bg-white shadow-sm text-stone-800";
+                document.getElementById('btn-sum-week').className = "flex-1 py-2 text-xs font-bold rounded-xl text-stone-500";
+                document.getElementById('summary-month-picker').classList.remove('hidden');
+                document.getElementById('summary-week-picker').classList.add('hidden');
+            } else {
+                document.getElementById('btn-sum-month').className = "flex-1 py-2 text-xs font-bold rounded-xl text-stone-500";
+                document.getElementById('btn-sum-week').className = "flex-1 py-2 text-xs font-bold rounded-xl bg-white shadow-sm text-stone-800";
+                document.getElementById('summary-month-picker').classList.add('hidden');
+                document.getElementById('summary-week-picker').classList.remove('hidden');
+            }
+            renderSummary();
+        }
+
+        // 結算報表核心渲染
+        function renderSummary() {
+            refreshUI(); // 確保資料同步
+            const today = new Date();
+            const selectedMonth = document.getElementById('summary-month-picker').value;
+
+            let filterIncomes = [];
+            let filterExpenses = [];
+            let titleText = "";
+
+            if(currentSummaryPeriod === 'month') {
+                titleText = `${selectedMonth.replace('-', '年')}月 結算報表`;
+                filterIncomes = db.incomes.filter(i => i.date.substring(0, 7) === selectedMonth);
+                filterExpenses = db.expenses.filter(e => e.date.substring(0, 7) === selectedMonth);
+            } else {
+                // 週計算邏輯
+                const weekType = document.getElementById('summary-week-picker').value;
+                const daysOffset = weekType === '0' ? 7 : 14;
+                const startOffset = weekType === '0' ? 0 : 7;
+                
+                const endDate = new Date(today.getTime() - startOffset * 24 * 60 * 60 * 1000);
+                const startDate = new Date(today.getTime() - daysOffset * 24 * 60 * 60 * 1000);
+
+                titleText = weekType === '0' ? "本週報表 (近7天)" : "上週報表 (前7-14天)";
+                
+                filterIncomes = db.incomes.filter(i => {
+                    const d = new Date(i.date);
+                    return d >= startDate && d <= endDate;
+                });
+                filterExpenses = db.expenses.filter(e => {
+                    const d = new Date(e.date);
+                    return d >= startDate && d <= endDate;
+                });
+            }
+
+            document.getElementById('summary-title').innerText = titleText;
+
+            // 計算數據
+            const incTotal = filterIncomes.reduce((sum, i) => sum + i.amount, 0);
+            const cashExp = filterExpenses.filter(e => e.method !== '刷卡').reduce((sum, e) => sum + e.amount, 0);
+            const cardExp = filterExpenses.filter(e => e.method === '刷卡').reduce((sum, e) => sum + e.amount, 0);
+            const cardUnpaid = filterExpenses.filter(e => e.method === '刷卡' && e.cardInfo && !e.cardInfo.isPaid).reduce((sum, e) => sum + e.amount, 0);
+            const finalBalance = incTotal - cashExp - cardUnpaid;
+
+            // 填入表格
+            document.getElementById('sum-total-inc').innerText = fmt(incTotal);
+            document.getElementById('sum-cash-exp').innerText = fmt(cashExp);
+            document.getElementById('sum-card-exp').innerText = fmt(cardExp);
+            document.getElementById('sum-card-unpaid').innerText = fmt(cardUnpaid);
+            document.getElementById('sum-final-balance').innerText = fmt(finalBalance);
+
+            // 分類統計
+            const catMap = {};
+            filterExpenses.forEach(e => {
+                catMap[e.category] = (catMap[e.category] || 0) + e.amount;
+            });
+
+            // 排序前三名
+            const sortedCats = Object.keys(catMap).map(key => ({name: key, val: catMap[key]})).sort((a,b) => b.val - a.val);
+            
+            // 填入首頁本週快訊：固定抓近 7 天，不受月/週報表切換影響
+            const homeEndDate = new Date();
+            const homeStartDate = new Date(homeEndDate.getTime() - 7 * 24 * 60 * 60 * 1000);
+            const homeWeekExpenses = db.expenses.filter(e => {
+                const d = new Date(e.date);
+                return d >= homeStartDate && d <= homeEndDate;
+            });
+            const homeWeekTotal = homeWeekExpenses.reduce((sum, e) => sum + e.amount, 0);
+            const homeCatMap = {};
+            homeWeekExpenses.forEach(e => { homeCatMap[e.category] = (homeCatMap[e.category] || 0) + e.amount; });
+            const homeSortedCats = Object.keys(homeCatMap).map(key => ({name: key, val: homeCatMap[key]})).sort((a,b) => b.val - a.val);
+            document.getElementById('home-week-total').innerText = fmt(homeWeekTotal);
+            const top3Home = homeSortedCats.slice(0, 3).map((c, i) => `<div class="flex items-center justify-between rounded-2xl bg-white/70 px-3 py-2 ring-1 ring-stone-100"><span>NO.${i+1} ${c.name}</span><span class="font-semibold text-stone-800">${fmt(c.val)}</span></div>`).join('');
+            document.getElementById('home-week-top3').innerHTML = top3Home || '<div class="rounded-2xl bg-white/70 px-3 py-2 text-stone-400 ring-1 ring-stone-100">本週尚無消費</div>';
+
+            // 填入結算頁前三名
+            const top3Html = sortedCats.slice(0,3).map(c => `<li><span class="font-semibold">${c.name}</span>: <span class="text-rose-600">${fmt(c.val)}</span></li>`).join('');
+            document.getElementById('summary-top3').innerHTML = top3Html || '<div class="text-slate-400 italic">無消費紀錄</div>';
+
+            // 填入結算頁明細
+            const detailsHtml = sortedCats.map(c => `
+                <div class="flex justify-between border-b border-slate-50 py-1">
+                    <span>${c.name}</span>
+                    <span class="font-medium">${fmt(c.val)}</span>
+                </div>
+            `).join('');
+            document.getElementById('summary-cat-details').innerHTML = detailsHtml || '<div class="text-slate-400 italic">無明細</div>';
+
+            // 產出白話文體檢報告
+            const top1Name = sortedCats[0] ? sortedCats[0].name : '無';
+            const top2Name = sortedCats[1] ? `, 其次是 ${sortedCats[1].name}` : '';
+            const advice = finalBalance < 0 ? '⚠️ 目前實際可用結餘為負數，請特別注意控制開銷！' : (cardUnpaid > (incTotal * 0.3) ? '💡 整體有結餘，但本月刷卡未繳金額偏高，下個月要小心卡費帳單。' : '🎉 財務狀況良好，繼續保持優良習慣！');
+
+            const narration = `本期總收入為 ${fmt(incTotal)}，現金與轉帳支出為 ${fmt(cashExp)}，刷卡消費總額為 ${fmt(cardExp)}。目前算入尚未繳款的信用卡卡費後，實際可用結餘為 ${fmt(finalBalance)}。本期支出最多的是「${top1Name}」${top2Name}。${advice}`;
+            document.getElementById('summary-narration').innerText = narration;
+        }
+
+        // 清空所有資料
+        function clearAllData() {
+            if(confirm('確定要刪除所有記帳資料嗎？此動作無法復原！')) {
+                db = { incomes: [], expenses: [] };
+                saveData();
+                switchTab('home');
+            }
+        }
+    </script>
+</body>
+</html>
